@@ -1,6 +1,7 @@
 
-FROM ghcr.io/puppeteer/puppeteer:latest
+FROM ghcr.io/puppeteer/puppeteer:25.17.0
 
+USER root
 WORKDIR /app
 
 COPY package*.json ./
