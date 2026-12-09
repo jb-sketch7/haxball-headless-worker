@@ -230,8 +230,8 @@ $("file").addEventListener("change",async event=>{
   return;
  }
 
- if(file.size>100000){
-  alert("El archivo supera el límite de 100 KB.");
+ if(file.size>1000000){
+  alert("El archivo supera el límite de 1 MB.");
   event.target.value="";
   return;
  }
