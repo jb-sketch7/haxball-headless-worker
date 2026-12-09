@@ -272,65 +272,27 @@ async function request(path,body){
 }
 
 async function checkConnection(){
- $("connection").textContent="Comprobando...";
+ $("connection").textContent="Comprobando conexión y token...";
 
  try{
-  const response=await fetch("/health");
+  const response=await fetch("/auth/check",{
+   headers:{
+    "Authorization":"Bearer "+getToken()
+   }
+  });
+
   const data=await response.json();
 
-  if(!response.ok||!data.ok){
-   throw new Error("Servidor no disponible");
+  if(!response.ok){
+   throw new Error(data.error || "Token incorrecto");
   }
 
-  $("connection").textContent=
-   "Servidor conectado. Hosts: "+
-   data.hosts+"/"+data.maxHosts;
+  $("connection").textContent="Servidor conectado y token válido.";
 
  }catch(error){
-  $("connection").textContent=
-   "Error: "+error.message;
+  $("connection").textContent="Error: "+error.message;
  }
-}
-
-async function publishHost(){
- const script=$("code").value;
- const name=$("hostName").value.trim();
-
- if(!script.trim()){
-  return alert("Carga o pega tu código primero.");
  }
-
- if(script.length>100000){
-  return alert("El código supera los 100 KB.");
- }
-
- if(!name){
-  return alert("Escribe un nombre para el host.");
- }
-
- const button=$("publish");
- button.disabled=true;
- $("result").textContent="Iniciando host...";
-
- try{
-  if(!currentHostId){
-   currentHostId="host-"+crypto.randomUUID();
-  }
-
-  const data=await request(
-   "/hosts/"+encodeURIComponent(currentHostId)+"/start",
-   {script}
-  );
-
-  $("result").textContent=
-   "Respuesta del servidor: "+data.status;
-
- }catch(error){
-  $("result").textContent="Error: "+error.message;
- }finally{
-  button.disabled=false;
- }
-}
 
 async function hostAction(action){
  if(!currentHostId){
