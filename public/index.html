@@ -216,124 +216,181 @@ small{color:#78808e;line-height:1.5}
 </div>
 
 <script>
+
 let currentHostId = null;
 
 const $ = id => document.getElementById(id);
+const MAX_FILE_SIZE = 1000000; // 1 MB
 
-$("file").addEventListener("change",async event=>{
- const file=event.target.files[0];
- if(!file)return;
+$("file").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
 
- if(!/\.(js|txt)$/i.test(file.name)){
-  alert("Solo se permiten archivos .js o .txt");
-  event.target.value="";
-  return;
- }
-
- if(file.size>1000000){
-  alert("El archivo supera el límite de 1 MB.");
-  event.target.value="";
-  return;
- }
-
- $("code").value=await file.text();
- $("result").textContent="Archivo cargado: "+file.name;
-});
-
-function getToken(){
- return $("token").value.trim();
-}
-
-async function request(path,body){
- const token=getToken();
-
- if(!token){
-  throw new Error("Primero introduce tu token.");
- }
-
- const response=await fetch(path,{
-  method:"POST",
-  headers:{
-   "Content-Type":"application/json",
-   "Authorization":"Bearer "+token
-  },
-  body:JSON.stringify(body||{})
- });
-
- const data=await response.json();
-
- if(!response.ok){
-  throw new Error(
-   data.message||data.error||"Error HTTP "+response.status
-  );
- }
-
- return data;
-}
-
-async function checkConnection(){
- $("connection").textContent="Comprobando conexión y token...";
-
- try{
-  const response=await fetch("/auth/check",{
-   headers:{
-    "Authorization":"Bearer "+getToken()
-   }
-  });
-
-  const data=await response.json();
-
-  if(!response.ok){
-   throw new Error(data.error || "Token incorrecto");
+  if (!/\.(js|txt)$/i.test(file.name)) {
+    alert("Solo se permiten archivos .js o .txt");
+    event.target.value = "";
+    return;
   }
 
-  $("connection").textContent="Servidor conectado y token válido.";
+  if (file.size > MAX_FILE_SIZE) {
+    alert("El archivo supera el límite de 1 MB.");
+    event.target.value = "";
+    return;
+  }
 
- }catch(error){
-  $("connection").textContent="Error: "+error.message;
- }
- }
+  $("code").value = await file.text();
+  $("result").textContent = "Archivo cargado: " + file.name;
+});
 
-async function hostAction(action){
- if(!currentHostId){
-  return alert("Primero publica un host.");
- }
+function getToken() {
+  return $("token").value.trim();
+}
 
- $("result").textContent="Procesando...";
+async function request(path, body = {}) {
+  const token = getToken();
 
- try{
-  const data=await request(
-   "/hosts/"+encodeURIComponent(currentHostId)+"/"+action
+  if (!token) {
+    throw new Error("Primero introduce tu token.");
+  }
+
+  const response = await fetch(path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + token
+    },
+    body: JSON.stringify(body)
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || data.error || "Error HTTP " + response.status
+    );
+  }
+
+  return data;
+}
+
+async function checkConnection() {
+  $("connection").textContent = "Comprobando conexión y token...";
+
+  try {
+    const response = await fetch("/auth/check", {
+      headers: {
+        "Authorization": "Bearer " + getToken()
+      }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.error || data.message || "Token incorrecto");
+    }
+
+    $("connection").textContent =
+      "Servidor conectado y token válido.";
+
+  } catch (error) {
+    $("connection").textContent = "Error: " + error.message;
+  }
+}
+
+async function publishHost() {
+  const script = $("code").value;
+
+  if (!script.trim()) {
+    alert("Primero carga un archivo o pega tu código.");
+    return;
+  }
+
+  const size = new Blob([script]).size;
+
+  if (size > MAX_FILE_SIZE) {
+    alert("El código supera el límite de 1 MB.");
+    return;
+  }
+
+  if (!getToken()) {
+    alert("Primero introduce tu token.");
+    return;
+  }
+
+  currentHostId = "host-" +
+    (crypto.randomUUID
+      ? crypto.randomUUID()
+      : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+  $("result").textContent = "Publicando host...";
+
+  try {
+    const data = await request(
+      "/hosts/" + encodeURIComponent(currentHostId) + "/start",
+      { script }
+    );
+
+    $("result").textContent =
+      "Host publicado. Estado: " + (data.status || "iniciado");
+
+  } catch (error) {
+    currentHostId = null;
+    $("result").textContent = "Error: " + error.message;
+  }
+}
+
+async function hostAction(action) {
+  if (!currentHostId) {
+    alert("Primero publica un host.");
+    return;
+  }
+
+  $("result").textContent = "Procesando...";
+
+  try {
+    const data = await request(
+      "/hosts/" +
+      encodeURIComponent(currentHostId) +
+      "/" + action
+    );
+
+    $("result").textContent =
+      "Estado: " + (data.status || "operación completada");
+
+  } catch (error) {
+    $("result").textContent = "Error: " + error.message;
+  }
+}
+
+function downloadCode() {
+  const blob = new Blob(
+    [$("code").value],
+    { type: "text/javascript" }
   );
 
-  $("result").textContent="Estado: "+data.status;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
 
- }catch(error){
-  $("result").textContent="Error: "+error.message;
- }
+  a.href = url;
+  a.download = "mi-host.js";
+  a.click();
+
+  URL.revokeObjectURL(url);
 }
 
-function downloadCode(){
- const blob=new Blob(
-  [$("code").value],
-  {type:"text/javascript"}
- );
-
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
-
- a.href=url;
- a.download="mi-host.js";
- a.click();
-
- URL.revokeObjectURL(url);
+function clearCode() {
+  $("code").value = "";
+  $("file").value = "";
+  $("result").textContent = "Editor limpio.";
 }
 
-function clearCode(){
- $("code").value="";
- $("file").value="";
- $("result").textContent="Editor limpio.";
-}
+// Funciones disponibles para los botones de tu interfaz.
+window.checkConnection = checkConnection;
+window.publishHost = publishHost;
+window.hostAction = hostAction;
+window.downloadCode = downloadCode;
+window.clearCode = clearCode;
+ 
 </script>
 
 </body>
