@@ -391,6 +391,16 @@ window.hostAction = hostAction;
 window.downloadCode = downloadCode;
 window.clearCode = clearCode;
  
+ document.addEventListener("DOMContentLoaded", () => {
+  const buttons = document.querySelectorAll("button");
+
+  buttons.forEach(button => {
+    if (button.textContent.trim().toLowerCase() === "publicar") {
+      button.addEventListener("click", publishHost);
+    }
+  });
+});
+ 
 </script>
 
 </body>
