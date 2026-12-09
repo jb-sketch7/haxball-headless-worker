@@ -401,6 +401,108 @@ window.clearCode = clearCode;
   });
 });
  
+async function loadMyHosts() {
+  const list = $("myHostsList");
+
+  if (!getToken()) {
+    list.textContent = "Introduce tu token para consultar tus hosts.";
+    return;
+  }
+
+  list.textContent = "Consultando hosts...";
+
+  try {
+    const response = await fetch("/hosts", {
+      headers: {
+        "Authorization": "Bearer " + getToken()
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "No se pudieron cargar los hosts.");
+    }
+
+    if (!data.hosts || data.hosts.length === 0) {
+      currentHostId = null;
+      list.textContent = "No hay hosts activos.";
+      return;
+    }
+
+    currentHostId = data.hosts[0].id;
+
+    list.innerHTML = data.hosts.map(host => `
+      <div class="host-item" style="padding:15px; margin:12px 0; border:1px solid #ddd; border-radius:12px;">
+        <h3>Host: ${host.id}</h3>
+        <p>Estado: ${host.status}</p>
+
+        <button type="button"
+          onclick="stopManagedHost('${host.id}')">
+          Detener
+        </button>
+
+        <button type="button"
+          onclick="updateManagedHost('${host.id}')">
+          Actualizar código y reiniciar
+        </button>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    list.textContent = "Error: " + error.message;
+  }
+}
+
+async function stopManagedHost(id) {
+  if (!confirm("¿Querés detener este host?")) return;
+
+  try {
+    await request("/hosts/" + encodeURIComponent(id) + "/stop");
+    currentHostId = null;
+    $("result").textContent = "Host detenido.";
+    await loadMyHosts();
+  } catch (error) {
+    $("result").textContent = "Error: " + error.message;
+  }
+}
+
+async function updateManagedHost(id) {
+  const script = $("code").value;
+
+  if (!script.trim()) {
+    alert("Primero carga el nuevo código en el editor.");
+    return;
+  }
+
+  if (new Blob([script]).size > 1000000) {
+    alert("El código supera el límite de 1 MB.");
+    return;
+  }
+
+  try {
+    $("result").textContent = "Actualizando host...";
+
+    await request(
+      "/hosts/" + encodeURIComponent(id) + "/restart",
+      { script }
+    );
+
+    currentHostId = id;
+    $("result").textContent = "Host actualizado y reiniciado.";
+
+    await loadMyHosts();
+
+  } catch (error) {
+    $("result").textContent = "Error: " + error.message;
+  }
+}
+
+window.loadMyHosts = loadMyHosts;
+window.stopManagedHost = stopManagedHost;
+window.updateManagedHost = updateManagedHost;
+ 
+ 
 </script>
  
 <section class="card" id="myHostsSection">
