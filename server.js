@@ -57,6 +57,14 @@ app.get("/health", (req, res) => {
   });
 });
 
+// Comprobar autenticación
+app.get("/auth/check", authenticate, (req, res) => {
+  res.json({
+    ok: true,
+    authenticated: true
+  });
+});
+
 // Listar hosts
 app.get("/hosts", authenticate, (req, res) => {
   res.json({
