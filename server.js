@@ -119,10 +119,10 @@ app.post("/hosts/:id/:action", authenticate, async (req, res) => {
       });
     }
 
-    if (script.length > 100000) {
-      return res.status(413).json({
-        error: "Script too large"
-      });
+    if (Buffer.byteLength(script, "utf8") > 1000000) {
+  return res.status(413).json({
+    error: "El script supera el límite de 1 MB."
+  });
     }
 
     if (hosts.size >= MAX_HOSTS) {
