@@ -3,7 +3,7 @@ import express from "express";
 import puppeteer from "puppeteer";
 
 const app = express();
-
+app.use(express.static("public"));
 app.use(express.json({ limit: "1mb" }));
 
 // CORS para conectar Host Manager.ai
