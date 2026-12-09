@@ -1,1 +1,379 @@
 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f5f7fc">
+<title>Host Manager</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ padding:22px;
+ font-family:Arial,sans-serif;
+ color:#20232b;
+ background:linear-gradient(135deg,#f8faff,#e9eef8);
+ min-height:100vh
+}
+
+.container{max-width:850px;margin:auto}
+
+header{
+ display:flex;
+ align-items:center;
+ gap:12px;
+ margin-bottom:28px
+}
+
+.logo{
+ background:#17191f;
+ color:white;
+ border-radius:14px;
+ width:43px;
+ height:43px;
+ display:grid;
+ place-items:center;
+ font-size:25px;
+ font-weight:bold
+}
+
+h1{font-size:21px;margin:0}
+.subtitle{color:#78808e;font-size:13px;margin-top:5px}
+
+.card{
+ background:#ffffffb8;
+ backdrop-filter:blur(20px);
+ -webkit-backdrop-filter:blur(20px);
+ border:1px solid #ffffff;
+ border-radius:20px;
+ padding:20px;
+ margin-bottom:17px;
+ box-shadow:0 8px 30px #26334d12
+}
+
+h2{font-size:17px;margin:0 0 16px}
+
+label{
+ display:block;
+ font-size:13px;
+ font-weight:bold;
+ margin:14px 0 7px
+}
+
+input,textarea{
+ width:100%;
+ padding:13px;
+ border:1px solid #dce1eb;
+ border-radius:12px;
+ background:#fff;
+ font:14px Arial;
+ outline:none
+}
+
+input:focus,textarea:focus{
+ border-color:#879bc7;
+ box-shadow:0 0 0 3px #879bc722
+}
+
+textarea{
+ min-height:270px;
+ resize:vertical;
+ font-family:monospace;
+ line-height:1.5
+}
+
+button{
+ border:0;
+ border-radius:12px;
+ padding:12px 16px;
+ font-weight:bold;
+ cursor:pointer;
+ background:#e9edf5;
+ color:#222;
+ transition:.2s
+}
+
+button:active{transform:scale(.97)}
+button.primary{background:#20232b;color:white}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+.actions{
+ display:flex;
+ gap:9px;
+ flex-wrap:wrap;
+ margin-top:13px
+}
+
+.status{
+ font-size:14px;
+ color:#657080;
+ margin-top:13px;
+ overflow-wrap:anywhere
+}
+
+small{color:#78808e;line-height:1.5}
+
+@media(max-width:500px){
+ body{padding:15px}
+ .card{padding:16px}
+ button{flex:1}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+ <div class="logo">H</div>
+ <div>
+  <h1>Host Manager</h1>
+  <div class="subtitle">Panel de administración HaxBall</div>
+ </div>
+</header>
+
+<section class="card">
+ <h2>Conexión del servidor</h2>
+
+ <label>Token de acceso</label>
+ <input
+  id="token"
+  type="password"
+  autocomplete="off"
+  placeholder="Pega tu WORKER_TOKEN">
+
+ <small>
+  El token solo permanece en memoria mientras esta página está abierta.
+  Nunca lo compartas.
+ </small>
+
+ <div class="status" id="connection">
+  Sin comprobar
+ </div>
+
+ <div class="actions">
+  <button onclick="checkConnection()">
+   Comprobar conexión
+  </button>
+ </div>
+</section>
+
+<section class="card">
+ <h2>Crear y publicar host</h2>
+
+ <label>Nombre del host</label>
+ <input
+  id="hostName"
+  maxlength="40"
+  placeholder="Mi sala HaxBall">
+
+ <label>Subir archivo JavaScript (.js o .txt)</label>
+ <input
+  id="file"
+  type="file"
+  accept=".js,.txt,text/plain,application/javascript">
+
+ <label>Editor de código</label>
+ <textarea
+  id="code"
+  spellcheck="false"
+  placeholder="// Pega aquí tu código de HaxBall..."></textarea>
+
+ <div class="actions">
+  <button onclick="downloadCode()">Descargar código</button>
+  <button onclick="clearCode()">Limpiar editor</button>
+ </div>
+
+ <div class="actions">
+  <button
+   class="primary"
+   id="publish"
+   onclick="publishHost()">
+   Publicar host
+  </button>
+
+  <button onclick="hostAction('restart')">
+   Reiniciar
+  </button>
+
+  <button onclick="hostAction('stop')">
+   Detener
+  </button>
+
+  <button onclick="hostAction('status')">
+   Consultar estado
+  </button>
+ </div>
+
+ <div class="status" id="result">
+  Todavía no has publicado ningún host.
+ </div>
+</section>
+
+</div>
+
+<script>
+let currentHostId = null;
+
+const $ = id => document.getElementById(id);
+
+$("file").addEventListener("change",async event=>{
+ const file=event.target.files[0];
+ if(!file)return;
+
+ if(!/\.(js|txt)$/i.test(file.name)){
+  alert("Solo se permiten archivos .js o .txt");
+  event.target.value="";
+  return;
+ }
+
+ if(file.size>100000){
+  alert("El archivo supera el límite de 100 KB.");
+  event.target.value="";
+  return;
+ }
+
+ $("code").value=await file.text();
+ $("result").textContent="Archivo cargado: "+file.name;
+});
+
+function getToken(){
+ return $("token").value.trim();
+}
+
+async function request(path,body){
+ const token=getToken();
+
+ if(!token){
+  throw new Error("Primero introduce tu token.");
+ }
+
+ const response=await fetch(path,{
+  method:"POST",
+  headers:{
+   "Content-Type":"application/json",
+   "Authorization":"Bearer "+token
+  },
+  body:JSON.stringify(body||{})
+ });
+
+ const data=await response.json();
+
+ if(!response.ok){
+  throw new Error(
+   data.message||data.error||"Error HTTP "+response.status
+  );
+ }
+
+ return data;
+}
+
+async function checkConnection(){
+ $("connection").textContent="Comprobando...";
+
+ try{
+  const response=await fetch("/health");
+  const data=await response.json();
+
+  if(!response.ok||!data.ok){
+   throw new Error("Servidor no disponible");
+  }
+
+  $("connection").textContent=
+   "Servidor conectado. Hosts: "+
+   data.hosts+"/"+data.maxHosts;
+
+ }catch(error){
+  $("connection").textContent=
+   "Error: "+error.message;
+ }
+}
+
+async function publishHost(){
+ const script=$("code").value;
+ const name=$("hostName").value.trim();
+
+ if(!script.trim()){
+  return alert("Carga o pega tu código primero.");
+ }
+
+ if(script.length>100000){
+  return alert("El código supera los 100 KB.");
+ }
+
+ if(!name){
+  return alert("Escribe un nombre para el host.");
+ }
+
+ const button=$("publish");
+ button.disabled=true;
+ $("result").textContent="Iniciando host...";
+
+ try{
+  if(!currentHostId){
+   currentHostId="host-"+crypto.randomUUID();
+  }
+
+  const data=await request(
+   "/hosts/"+encodeURIComponent(currentHostId)+"/start",
+   {script}
+  );
+
+  $("result").textContent=
+   "Respuesta del servidor: "+data.status;
+
+ }catch(error){
+  $("result").textContent="Error: "+error.message;
+ }finally{
+  button.disabled=false;
+ }
+}
+
+async function hostAction(action){
+ if(!currentHostId){
+  return alert("Primero publica un host.");
+ }
+
+ $("result").textContent="Procesando...";
+
+ try{
+  const data=await request(
+   "/hosts/"+encodeURIComponent(currentHostId)+"/"+action
+  );
+
+  $("result").textContent="Estado: "+data.status;
+
+ }catch(error){
+  $("result").textContent="Error: "+error.message;
+ }
+}
+
+function downloadCode(){
+ const blob=new Blob(
+  [$("code").value],
+  {type:"text/javascript"}
+ );
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+
+ a.href=url;
+ a.download="mi-host.js";
+ a.click();
+
+ URL.revokeObjectURL(url);
+}
+
+function clearCode(){
+ $("code").value="";
+ $("file").value="";
+ $("result").textContent="Editor limpio.";
+}
+</script>
+
+</body>
+  </html>
+  
