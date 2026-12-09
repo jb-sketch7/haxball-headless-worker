@@ -132,13 +132,14 @@ app.post("/hosts/:id/:action", authenticate, async (req, res) => {
     }
 
     const browser = await puppeteer.launch({
-      headless: true,
-      args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
-        "--disable-dev-shm-usage"
-      ]
-    });
+  headless: true,
+  args: [
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-dev-shm-usage",
+    "--disable-features=WebRtcHideLocalIpsWithMdns"
+  ]
+});
 
     try {
       const page = await browser.newPage();
