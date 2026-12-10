@@ -142,11 +142,31 @@ app.post("/hosts/:id/:action", authenticate, async (req, res) => {
 });
 
     try {
-      const page = await browser.newPage();
+      
+const page = await browser.newPage();
 
-      page.on("pageerror", error => {
-        console.error(`Host ${id} page error:`, error.message);
-      });
+// Detectar errores de JavaScript de HaxBall
+page.on("pageerror", error => {
+  console.error(`[Host ${id}] PAGE ERROR:`, error.message);
+});
+
+// Detectar errores y advertencias del navegador
+page.on("console", msg => {
+  if (msg.type() === "error" || msg.type() === "warning") {
+    console.log(`[Host ${id}] BROWSER ${msg.type()}:`, msg.text());
+  }
+});
+
+// Detectar solicitudes de red que fallan
+page.on("requestfailed", request => {
+  console.error(
+    `[Host ${id}] REQUEST FAILED:`,
+    request.failure()?.errorText
+  );
+});
+
+console.log(`[Host ${id}] Abriendo HaxBall...`);
+      
 
       await page.goto("https://www.haxball.com/headless", {
         waitUntil: "domcontentloaded",
