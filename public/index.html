@@ -246,6 +246,35 @@ function getToken() {
   return $("token").value.trim();
 }
 
+function showHostResult(data) {
+  const box = $("result");
+  box.replaceChildren();
+
+  const status = document.createElement("div");
+  status.textContent = "Estado: " + (data.status || "desconocido") +
+    (typeof data.players === "number"
+      ? " · Jugadores: " + data.players + "/" + (data.maxPlayers || 30)
+      : "");
+  box.append(status);
+
+  if (data.roomLink) {
+    const link = document.createElement("a");
+    link.href = data.roomLink;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Abrir sala de HaxBall";
+    box.append(document.createElement("br"), link);
+  } else if (data.status === "starting") {
+    const note = document.createElement("p");
+    note.textContent = "La sala todavía no entregó su enlace. Revisá el token y volvé a consultar el estado.";
+    box.append(note);
+  } else if (data.message) {
+    const note = document.createElement("p");
+    note.textContent = data.message;
+    box.append(note);
+  }
+}
+
 async function request(path, body = {}) {
   const token = getToken();
 
@@ -330,8 +359,7 @@ async function publishHost() {
       { script }
     );
 
-    $("result").textContent =
-      "Host publicado. Estado: " + (data.status || "iniciado");
+    showHostResult(data);
 
   } catch (error) {
     currentHostId = null;
@@ -354,8 +382,7 @@ async function hostAction(action) {
       "/" + action
     );
 
-    $("result").textContent =
-      "Estado: " + (data.status || "operación completada");
+    showHostResult(data);
 
   } catch (error) {
     $("result").textContent = "Error: " + error.message;
@@ -436,6 +463,8 @@ async function loadMyHosts() {
       <div class="host-item" style="padding:15px; margin:12px 0; border:1px solid #ddd; border-radius:12px;">
         <h3>Host: ${host.id}</h3>
         <p>Estado: ${host.status}</p>
+        <p>Jugadores: ${typeof host.players === "number" ? host.players : "—"}/${host.maxPlayers || 30}</p>
+        ${host.roomLink ? `<p><a href="${host.roomLink}" target="_blank" rel="noopener noreferrer">Abrir sala de HaxBall</a></p>` : ""}
 
         <button type="button"
           onclick="stopManagedHost('${host.id}')">
@@ -483,13 +512,13 @@ async function updateManagedHost(id) {
   try {
     $("result").textContent = "Actualizando host...";
 
-    await request(
+    const data = await request(
       "/hosts/" + encodeURIComponent(id) + "/restart",
       { script }
     );
 
     currentHostId = id;
-    $("result").textContent = "Host actualizado y reiniciado.";
+    showHostResult(data);
 
     await loadMyHosts();
 
